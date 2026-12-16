@@ -1,0 +1,2 @@
+packages: yampa-arcade-brick.cabal
+profiling: True

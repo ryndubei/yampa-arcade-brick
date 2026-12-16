@@ -1,0 +1,58 @@
+cabal-version:      3.14
+name:               yampa-arcade-brick
+version:            0.1.0.0
+-- synopsis:
+-- description:
+license:            AGPL-3.0-or-later
+license-file:       LICENSE
+author:             Vasily Sterekhov
+maintainer:         vs@dialectics.win
+-- copyright:
+category:           Game
+build-type:         Simple
+extra-doc-files:
+    -- CHANGELOG.md
+    README.md
+
+-- extra-source-files:
+
+common extensions
+    default-language: GHC2024
+
+common ghc-options
+    ghc-options: -Wall -Widentities
+
+common rts-options
+    ghc-options: -rtsopts -threaded "-with-rtsopts=-N"
+
+executable yampa-arcade-brick
+    import:           extensions
+    import:           ghc-options
+    import:           rts-options
+    main-is:          Main.hs
+    other-modules:    App.Thread
+                    , App.Thread.SF
+                    , App.UI.LoadingScreen
+                    , App.UI.GameScreen
+                    , App.UI.Style
+                    , SimpleGun
+    -- other-extensions:
+    build-depends:    base ^>=4.21.3.0
+                    , async
+                    , bearriver
+                    , brick
+                    , bytestring
+                    , containers
+                    , data-clist
+                    , dunai
+                    , lens
+                    , linear
+                    , mtl
+                    , profunctors
+                    , stm
+                    , time
+                    , transformers
+                    , vector
+                    , vty
+                    , vty-crossplatform
+    hs-source-dirs:   app

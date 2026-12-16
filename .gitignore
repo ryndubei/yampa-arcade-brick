@@ -1,0 +1,5 @@
+dist-newstyle/
+result
+cabal.project.local
+.direnv/
+.envrc
