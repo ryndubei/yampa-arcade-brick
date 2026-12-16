@@ -105,7 +105,13 @@ gameStateImage SimpleGunState{sgsPos} attrmap dr@(width, height) = displayedSimS
           V2 gunCellsRadiusX gunCellsRadiusY =
             let Location (uncurry V2 -> x) = gamePositionToScreen dr $ sgsPos + V2 gunRadius gunRadius
              in 1 + abs (x - sgsCentreCell)
-          possibleGunCells = [ sgsCentreCell + V2 x y | x <- [-gunCellsRadiusX..gunCellsRadiusX], y <- [-gunCellsRadiusY..gunCellsRadiusY]]
+          possibleGunCells =
+            [ c | x <- [-gunCellsRadiusX..gunCellsRadiusX]
+            , y <- [-gunCellsRadiusY..gunCellsRadiusY]
+            , let c = sgsCentreCell + V2 x y
+            , c < V2 width height
+            , 0 <= c
+            ]
           gunCells = filter (\(V2 x y) -> (\p -> qd p sgsPos <= gunRadius ^ (2 :: Int)) . screenToGamePosition dr $ Location (x,y)) possibleGunCells
 
       forM_ gunCells \(V2 col row) ->
