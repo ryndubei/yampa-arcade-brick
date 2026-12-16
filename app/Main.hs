@@ -44,7 +44,7 @@ morphSF nat = morphS (mapReaderT nat)
 
 runGame :: HasCallStack => AppThread -> IO ()
 runGame th = evalContT do
-  sfth <- ContT $ withSFThread id . generaliseSF $ arr (event mempty id) >>> simpleGun (V2 0.5 0.2) >>> arr (, NoEvent)
+  sfth <- ContT $ withSFThread id . generaliseSF $ arr (event mempty id) >>> simpleGun (V2 0.5 0.3) >>> arr (, NoEvent)
   -- Wait for the first state from the SFThread
   s0 <- lift $ withLoadingScreen th (atomically $ takeSFThread sfth)
   bth <- ContT $ withGameUI th s0

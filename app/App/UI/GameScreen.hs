@@ -25,13 +25,15 @@ import qualified Data.Vector.Mutable as MV
 import Data.List ((\\))
 import Data.Foldable
 import GHC.Stack
+import System.IO
+import Linear
 
 data AppState = AppState
   { _windowSize :: DisplayRegion
   , _gameState :: SimpleGunState
   }
 
-data Name = GameScreen deriving (Eq, Ord)
+data Name = GameScreen deriving (Eq, Ord, Show)
 
 makeLenses ''AppState
 
@@ -52,7 +54,7 @@ theapp c = App
   , ..
   }
   where
-    appDraw s = [ reportExtent GameScreen $ drawSimpleGunState (s ^. gameState) ]
+    appDraw s = [ clickable GameScreen $ drawSimpleGunState (s ^. gameState) ]
 
     -- game state update
     appHandleEvent (AppEvent sgs) = gameState .= sgs
@@ -99,11 +101,11 @@ gameStateImage SimpleGunState{sgsPos} attrmap dr@(width, height) = displayedSimS
 
       -- rasterised circle around sgsPos
       let Location (uncurry V2 -> sgsCentreCell) = gamePositionToScreen dr sgsPos
-          -- gun is 0.05 of the game window size
-          gunRadius = floor ((0.1 :: Double) * fromIntegral (min width height)) + 1
-          possibleGunCells = [ sgsCentreCell + V2 x y | x <- [-gunRadius..gunRadius] \\ [0], y <- [-gunRadius..gunRadius] \\ [0] ]
+          gunRadius = 0.1 :: Double
+          gunCellsRadius = floor (gunRadius * fromIntegral (min width height)) + 1
+          possibleGunCells = [ sgsCentreCell + V2 x y | x <- [-gunCellsRadius..gunCellsRadius], y <- [-gunCellsRadius..gunCellsRadius]]
           gunCells =
-            sgsCentreCell : filter (\(V2 x y) -> (\p -> abs (sgsPos - p) <= 0.1) . screenToGamePosition dr $ Location (x,y)) possibleGunCells
+            sgsCentreCell : filter (\(V2 x y) -> (\p -> qd p sgsPos <= gunRadius ^ (2 :: Int)) . screenToGamePosition dr $ Location (x,y)) possibleGunCells
 
       forM_ gunCells \(V2 col row) ->
         MV.write matrix (row * width + col) (occupiedCell gunAttr)
@@ -120,33 +122,39 @@ gameStateImage SimpleGunState{sgsPos} attrmap dr@(width, height) = displayedSimS
 
 
 -- | > gamePositionToScreen . screenToGamePosition = id
+--
+-- >>> gamePositionToScreen (100, 100) (V2 0.1 0.355)
+-- Location {loc = (10,64)}
 gamePositionToScreen :: DisplayRegion -> Position2 -> Location
 -- | > gamePositionToScreen . screenToGamePosition = id
 --
 -- Returns the centre of the given screen cell.
+--
+-- >>> screenToGamePosition (100, 100) (Location (10,10))
+-- V2 0.1 0.9
 screenToGamePosition :: DisplayRegion -> Location -> Position2
 
 -- game coordinates go from 0 to 1 in both directions
 gamePositionToScreen (width, height) (V2 x ((1 -) -> y))
   | width <= height =
+    let topOffset = height - width
     -- excess height is at the top of the screen
-    Location (floor $ fromIntegral width * x, topOffset + floor (fromIntegral width * y))
+     in Location (floor $ fromIntegral width * x, topOffset + floor (fromIntegral width * y))
   | otherwise =
+    let leftOffset = (width - height) `div` 2
     -- excess width is at both sides of the screen
-    Location (leftOffset + floor (fromIntegral height * x) , floor $ fromIntegral height * y)
-  where
-    topOffset = height - width
-    leftOffset = (width - height) `div` 2
+     in Location (leftOffset + floor (fromIntegral height * x), floor $ fromIntegral height * y)
 
 screenToGamePosition (width, height) (Location (x,y))
   | width <= height =
-    let y' = y - topOffset
+    let topOffset = height - width
+        y' = y - topOffset
         w = fromIntegral width
-     in V2 (fromIntegral x / w) (1 - (fromIntegral y' / w))
+        cellSize = 1 / w
+     in (0.5 * V2 cellSize cellSize) + V2 (fromIntegral x / w) (1 - (fromIntegral y' / w))
   | otherwise =
-    let x' = x - leftOffset
+    let leftOffset = (width - height) `div` 2
+        x' = x - leftOffset
         h = fromIntegral height
-     in 0.5 + V2 (fromIntegral x' / h) (1 - (fromIntegral y / h))
-  where
-    topOffset = height - width
-    leftOffset = (width - height) `div` 2
+        cellSize = 1 / h
+     in (0.5 * V2 cellSize cellSize) + V2 (fromIntegral x' / h) (1 - (fromIntegral y / h))

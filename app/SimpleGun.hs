@@ -19,7 +19,7 @@ data SimpleGunState = SimpleGunState
   { sgsPos :: !Position2
   , sgsVel :: !Velocity2
   , sgsFired :: !(Event ())
-  }
+  } deriving Show
 
 instance Semigroup SimpleGunState where
   (<>) s1 s2@SimpleGunState{sgsPos, sgsVel} =
@@ -48,6 +48,8 @@ gunAccMax = 2
 gunSpeedMax :: Num a => a
 gunSpeedMax = 1
 
+-- | >>> map sgsPos $ embed (simpleGun (V2 0 0)) (mempty, [(0.1, Just (mempty { rightButtonPress = Event 0.5 })), (0.3, mempty)])
+-- [V2 0.0 0.0,V2 0.0 0.0,V2 0.18 0.0]
 simpleGun :: Position2 -> SimpleGun
 simpleGun (V2 x0 y0) = proc gi -> do
   (V2 xd _) <- hold (V2 x0 y0) <<< arr rightButtonPress -< gi
@@ -56,10 +58,10 @@ simpleGun (V2 x0 y0) = proc gi -> do
     let ad = 10 * (xd - x) - 5 * v
 
     -- Physics
-    v <- integral -< clampAcc v ad
+    v <- integral <<< iPre 0 -< clampAcc v ad
     x <- (x0 +) ^<< integral -< v
 
-  fire <- arr leftButtonPress -< gi
+  let fire = leftButtonPress gi
   returnA -< SimpleGunState
     { sgsPos = V2 x y0
     , sgsVel = V2 v 0
