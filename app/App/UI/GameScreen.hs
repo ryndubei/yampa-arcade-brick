@@ -102,10 +102,11 @@ gameStateImage SimpleGunState{sgsPos} attrmap dr@(width, height) = displayedSimS
       -- rasterised circle around sgsPos
       let Location (uncurry V2 -> sgsCentreCell) = gamePositionToScreen dr sgsPos
           gunRadius = 0.1 :: Double
-          gunCellsRadius = floor (gunRadius * fromIntegral (min width height)) + 1
-          possibleGunCells = [ sgsCentreCell + V2 x y | x <- [-gunCellsRadius..gunCellsRadius], y <- [-gunCellsRadius..gunCellsRadius]]
-          gunCells =
-            sgsCentreCell : filter (\(V2 x y) -> (\p -> qd p sgsPos <= gunRadius ^ (2 :: Int)) . screenToGamePosition dr $ Location (x,y)) possibleGunCells
+          V2 gunCellsRadiusX gunCellsRadiusY =
+            let Location (uncurry V2 -> x) = gamePositionToScreen dr $ sgsPos + V2 gunRadius gunRadius
+             in 1 + abs (x - sgsCentreCell)
+          possibleGunCells = [ sgsCentreCell + V2 x y | x <- [-gunCellsRadiusX..gunCellsRadiusX], y <- [-gunCellsRadiusY..gunCellsRadiusY]]
+          gunCells = filter (\(V2 x y) -> (\p -> qd p sgsPos <= gunRadius ^ (2 :: Int)) . screenToGamePosition dr $ Location (x,y)) possibleGunCells
 
       forM_ gunCells \(V2 col row) ->
         MV.write matrix (row * width + col) (occupiedCell gunAttr)
