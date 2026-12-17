@@ -6,6 +6,8 @@ module App.UI.Style
   , unselectableAttr
 
   , gunAttr
+  , alienAttr
+  , missileAttr
   ) where
 
 import Brick.AttrMap
@@ -23,11 +25,17 @@ unselectableAttr = attrName "unselectable"
 
 gunAttr :: AttrName
 gunAttr = attrName "Gun"
+alienAttr :: AttrName
+alienAttr = attrName "Alien"
+missileAttr :: AttrName
+missileAttr = attrName "Missile"
 
 globalStyle :: AttrMap
 globalStyle = attrMap defAttr
   [ (buttonAttr <> selectedAttr, style standout)
   , (buttonAttr <> unselectableAttr, style dim)
   , (buttonAttr <> selectedAttr <> unselectableAttr, style dim `withStyle` standout)
-  , (gunAttr, withForeColor defAttr cyan)
+  , (gunAttr, withForeColor defAttr red)
+  , (alienAttr, withForeColor defAttr green)
+  , (missileAttr, withForeColor defAttr yellow)
   ]

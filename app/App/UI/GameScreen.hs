@@ -11,7 +11,6 @@ import App.Thread
 import Graphics.Vty
 import Brick
 import Control.Lens
-import SimpleGun
 import Control.Concurrent.STM
 import App.UI.Style
 import Control.Monad.IO.Class
@@ -26,17 +25,19 @@ import Data.Foldable
 import GHC.Stack
 import Control.Monad.Zip
 import Control.Monad
+import SpaceInvaders
+import Linear.Metric (qd)
 
 data AppState = AppState
   { _windowSize :: DisplayRegion
-  , _gameState :: SimpleGunState
+  , _gameState :: (Int, [ObsObjState])
   }
 
 data Name = GameScreen deriving (Eq, Ord, Show)
 
 makeLenses ''AppState
 
-withGameUI :: HasCallStack => AppThread -> SimpleGunState -> (BrickThread () SimpleGunState GameInput -> IO a) -> IO a
+withGameUI :: HasCallStack => AppThread -> (Int, [ObsObjState]) -> (BrickThread () (Int, [ObsObjState]) GameInput -> IO a) -> IO a
 withGameUI th sgs0 k = do
   _windowSize <- appThreadVty th >>= displayBounds . outputIface
   let s0 = AppState
@@ -45,7 +46,7 @@ withGameUI th sgs0 k = do
         }
   withBrickThread th theapp s0 (k . mapBrickResult (const ()))
 
-theapp :: TChan GameInput -> App AppState SimpleGunState Name
+theapp :: TChan GameInput -> App AppState (Int, [ObsObjState]) Name
 theapp c = App
   { appAttrMap = const globalStyle
   , appStartEvent = pure ()
@@ -53,7 +54,7 @@ theapp c = App
   , ..
   }
   where
-    appDraw s = [ clickable GameScreen $ drawSimpleGunState (s ^. gameState) ]
+    appDraw s = [ str ("Score: " ++ show (s ^. gameState . _1)) Brick.<=> clickable GameScreen (drawGameObjects (s ^. gameState . _2)) ]
 
     -- game state update
     appHandleEvent (AppEvent sgs) = gameState .= sgs
@@ -76,8 +77,8 @@ theapp c = App
 
     appHandleEvent _ = continueWithoutRedraw
 
-drawSimpleGunState :: SimpleGunState -> Widget n
-drawSimpleGunState sgs =
+drawGameObjects :: [ObsObjState] -> Widget n
+drawGameObjects oos =
   Widget
     { hSize = Greedy
     , vSize = Greedy
@@ -86,7 +87,7 @@ drawSimpleGunState sgs =
         let height = ctx ^. availHeightL
             width = ctx ^. availWidthL
             attrmap = ctx ^. ctxAttrMapL
-        pure $ emptyResult { image = gameStateImage sgs attrmap (width, height) }
+        pure $ emptyResult { image = gameObjectsImage oos attrmap (width, height) }
     }
 
 -- | Given 3 vertices of a triangle, return the rasterised triangle.
@@ -109,8 +110,25 @@ triangle a b c = do
     coeff (V2 ax ay) (V2 bx by) (V2 cx cy) =
       (by-ay)*(bx+ax) + (cy-by)*(cx+bx) + (ay - cy) * (ax + cx)
 
-gameStateImage :: SimpleGunState -> AttrMap -> DisplayRegion -> Image
-gameStateImage SimpleGunState{sgsPos} attrmap dr@(width, height) = displayedSimState
+-- | Rasterised circle with a centre.
+circle :: DisplayRegion -> Position2 -> Length -> [V2 Int]
+-- TODO needs a less naive algorithm
+-- or alternatively could make everything a triangle
+circle dr@(width, height) o r =
+  let Location (uncurry V2 -> o') = gamePositionToScreen dr o
+      V2 rx ry =
+        let Location (uncurry V2 -> x) = gamePositionToScreen dr $ o + V2 r r
+         in 1 + abs (x - o')
+      possibleCells =
+        [ c | x <- [-rx..rx]
+            , y <- [-ry, ry]
+            , let c = o' + V2 x y
+            , and $ mzipWith (<) c (V2 width height)
+            , and $ mzipWith (<=) 0 c]
+   in filter (\(V2 x y) -> (\p -> qd p o <= r ^ (2 :: Int)) $ screenToGamePosition dr (Location (x,y))) possibleCells
+
+gameObjectsImage :: [ObsObjState] -> AttrMap -> DisplayRegion -> Image
+gameObjectsImage oos attrmap dr@(width, height) = displayedSimState
   where
     emptyCell = translateX 1 $ text' defAttr mempty
     occupiedCell attr = text' (attrMapLookup attr attrmap) "█"
@@ -119,19 +137,26 @@ gameStateImage SimpleGunState{sgsPos} attrmap dr@(width, height) = displayedSimS
     cells = runST $ do
       matrix <- MV.replicate (height * width) emptyCell
 
-      -- triangle with peak at sgsPos
-      let (Location (uncurry V2 -> a)) = gamePositionToScreen dr sgsPos
-          triangleHeight = 0.1 :: Double
-          (Location (uncurry V2 -> b)) = gamePositionToScreen dr $ sgsPos - V2 (triangleHeight / 2) triangleHeight
-          (Location (uncurry V2 -> c)) = gamePositionToScreen dr $ sgsPos - V2 (-(triangleHeight / 2)) triangleHeight
-          gunCells =
-            [ z | z <- triangle a b c
-            , and $ mzipWith (<) z (V2 width height)
-            , and $ mzipWith (<=) 0 z
-            ]
+      forM_ oos \case
+        OOSGun{oosPos, oosRadius} -> do
+          -- triangle with peak at sgsPos
+          let (Location (uncurry V2 -> a)) = gamePositionToScreen dr (oosPos + V2 0 oosRadius)
+              (Location (uncurry V2 -> b)) = gamePositionToScreen dr (oosPos - V2 (oosRadius / 2) oosRadius)
+              (Location (uncurry V2 -> c)) = gamePositionToScreen dr (oosPos - V2 (-(oosRadius / 2)) oosRadius)
+              gunCells =
+                [ z | z <- triangle a b c
+                , and $ mzipWith (<) z (V2 width height)
+                , and $ mzipWith (<=) 0 z
+                ]
 
-      forM_ gunCells \(V2 col row) ->
-        MV.write matrix (row * width + col) (occupiedCell gunAttr)
+          forM_ gunCells \(V2 col row) ->
+            MV.write matrix (row * width + col) (occupiedCell gunAttr)
+        OOSAlien{oosPos, oosRadius} -> do
+          forM_ (circle dr oosPos oosRadius) \(V2 col row) ->
+            MV.write matrix (row * width + col) (occupiedCell alienAttr)
+        OOSMissile{oosPos, oosRadius} -> do
+          forM_ (circle dr oosPos oosRadius) \(V2 col row) ->
+            MV.write matrix (row * width + col) (occupiedCell missileAttr)
 
       matrix' <- V.unsafeFreeze matrix
       pure $ V.map (\row -> V.slice (row * width) width matrix') (V.generate height id)

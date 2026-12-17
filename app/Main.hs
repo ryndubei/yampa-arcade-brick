@@ -4,11 +4,9 @@ module Main (main) where
 import App.Thread
 import Control.Exception
 import Control.Monad.Cont
-import SimpleGun
 import FRP.BearRiver
 import Data.Functor.Identity
 import Control.Monad.Reader
-import Linear
 import Control.Concurrent.STM
 import App.UI.LoadingScreen
 import App.UI.GameScreen
@@ -16,6 +14,8 @@ import Control.Concurrent.Async
 import Control.Monad
 import Control.Concurrent
 import GHC.Stack
+import SpaceInvaders
+import System.Random
 
 data UIException = forall e. Exception e => UIException e
 
@@ -44,7 +44,8 @@ morphSF nat = morphS (mapReaderT nat)
 
 runGame :: HasCallStack => AppThread -> IO ()
 runGame th = evalContT do
-  sfth <- ContT $ withSFThread id . generaliseSF $ arr (event mempty id) >>> simpleGun (V2 0.5 0.3) >>> arr (, NoEvent)
+  g <- newStdGen
+  sfth <- ContT $ withSFThread id . generaliseSF $ arr (event mempty id) >>> multiRoundGame g >>> arr (, NoEvent)
   -- Wait for the first state from the SFThread
   s0 <- lift $ withLoadingScreen th (atomically $ takeSFThread sfth)
   bth <- ContT $ withGameUI th s0
