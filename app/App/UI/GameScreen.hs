@@ -28,6 +28,7 @@ import GHC.Stack
 import System.IO
 import Linear
 import Control.Monad.Zip
+import Control.Monad
 
 data AppState = AppState
   { _windowSize :: DisplayRegion
@@ -90,6 +91,26 @@ drawSimpleGunState sgs =
         pure $ emptyResult { image = gameStateImage sgs attrmap (width, height) }
     }
 
+-- | Given 3 vertices of a triangle, return the rasterised triangle.
+triangle :: V2 Int -> V2 Int -> V2 Int -> [V2 Int]
+-- via bounding box algorithm for triangles
+-- https://haqr.eu/tinyrenderer/rasterization/
+triangle a b c = do
+  let z = coeff a b c
+  x <- [bboxMin ^. _x .. bboxMax ^. _x]
+  y <- [bboxMin ^. _y .. bboxMax ^. _y]
+  let ca = z * coeff (V2 x y) b c
+      cb = z * coeff (V2 x y) c a
+      cc = z * coeff (V2 x y) a b
+  guard $ ca >= 0 && cb >= 0 && cc >= 0
+  pure (V2 x y)
+  where
+    bboxMin = mzipWith min a $ mzipWith min b c
+    bboxMax = mzipWith max a $ mzipWith max b c
+    -- | signed triangle area * 2
+    coeff (V2 ax ay) (V2 bx by) (V2 cx cy) =
+      (by-ay)*(bx+ax) + (cy-by)*(cx+bx) + (ay - cy) * (ax + cx)
+
 gameStateImage :: SimpleGunState -> AttrMap -> DisplayRegion -> Image
 gameStateImage SimpleGunState{sgsPos} attrmap dr@(width, height) = displayedSimState
   where
@@ -100,20 +121,16 @@ gameStateImage SimpleGunState{sgsPos} attrmap dr@(width, height) = displayedSimS
     cells = runST $ do
       matrix <- MV.replicate (height * width) emptyCell
 
-      -- rasterised circle around sgsPos
-      let Location (uncurry V2 -> sgsCentreCell) = gamePositionToScreen dr sgsPos
-          gunRadius = 0.1 :: Double
-          V2 gunCellsRadiusX gunCellsRadiusY =
-            let Location (uncurry V2 -> x) = gamePositionToScreen dr $ sgsPos + V2 gunRadius gunRadius
-             in 1 + abs (x - sgsCentreCell)
-          possibleGunCells =
-            [ c | x <- [-gunCellsRadiusX..gunCellsRadiusX]
-            , y <- [-gunCellsRadiusY..gunCellsRadiusY]
-            , let c = sgsCentreCell + V2 x y
-            , and $ mzipWith (<) c (V2 width height)
-            , and $ mzipWith (<=) 0 c
+      -- triangle with peak at sgsPos
+      let (Location (uncurry V2 -> a)) = gamePositionToScreen dr sgsPos
+          triangleHeight = 0.1 :: Double
+          (Location (uncurry V2 -> b)) = gamePositionToScreen dr $ sgsPos - V2 (triangleHeight / 2) triangleHeight
+          (Location (uncurry V2 -> c)) = gamePositionToScreen dr $ sgsPos - V2 (-(triangleHeight / 2)) triangleHeight
+          gunCells =
+            [ z | z <- triangle a b c
+            , and $ mzipWith (<) z (V2 width height)
+            , and $ mzipWith (<=) 0 z
             ]
-          gunCells = filter (\(V2 x y) -> (\p -> qd p sgsPos <= gunRadius ^ (2 :: Int)) . screenToGamePosition dr $ Location (x,y)) possibleGunCells
 
       forM_ gunCells \(V2 col row) ->
         MV.write matrix (row * width + col) (occupiedCell gunAttr)
