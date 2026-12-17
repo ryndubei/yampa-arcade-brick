@@ -74,7 +74,7 @@ theapp c = App
       liftIO . atomically $ writeTChan c gi
       continueWithoutRedraw
 
-    appHandleEvent _ = pure ()
+    appHandleEvent _ = continueWithoutRedraw
 
 drawSimpleGunState :: SimpleGunState -> Widget n
 drawSimpleGunState sgs =
