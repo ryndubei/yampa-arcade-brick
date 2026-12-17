@@ -277,7 +277,8 @@ game g nAliens vydAlien score0 = proc gi -> do
   newRound <- edge -< noAliensLeft oos
   returnA -< ((score, map ooObsObjState (elemsIL oos)), (newRound `tag` Left score) `lMerge` (gameOver `tag` Right score))
   where
-    objs0 = listToIL $ gun (V2 0.5 0.1) : aliens
+    -- TODO the alien SF does not terminate
+    objs0 = listToIL $ [gun (V2 0.5 0.1)] -- ++ aliens
     aliens = zip alienPositions randomGens <&> \(px0, g') -> alien g' (V2 px0 1) vydAlien
     alienPositions = take nAliens [1/(fromIntegral nAliens + 1), 2/(fromIntegral nAliens + 1) ..]
     randomGens = map fst . drop 1 $ iterate (\(_, g') -> splitGen g') (g, g)
