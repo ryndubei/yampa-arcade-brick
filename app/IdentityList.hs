@@ -11,6 +11,7 @@
 *                                                                            *
 ******************************************************************************
 -}
+{-# OPTIONS_GHC -Wno-name-shadowing #-}
 
 module IdentityList (
     ILKey,        -- Identity-list key type
@@ -32,8 +33,6 @@ module IdentityList (
     findAllIL,    -- :: ((ILKey, a) -> Bool) -> IL a -> [a]
     mapFindAllIL  -- :: ((ILKey, a) -> Maybe b) -> IL a -> [b]
 ) where
-
-import Data.List (find)
 
 
 ------------------------------------------------------------------------------
