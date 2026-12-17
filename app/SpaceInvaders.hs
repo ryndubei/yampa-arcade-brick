@@ -40,7 +40,7 @@ instance VectorSpace (V2 Double) Double where
 data GameInput = GameInput
   { leftButtonPress :: !(Event Position2)
   , rightButtonPress :: !(Event Position2)
-  }
+  } deriving Show
 
 instance Semigroup GameInput where
   gi1 <> gi2 = GameInput
@@ -67,7 +67,7 @@ type Object = SF ObjInput ObjOutput
 data ObjInput = ObjInput
   { oiHit :: !(Event ())
   , oiGameInput :: !GameInput
-  }
+  } deriving Show
 
 data ObjOutput = ObjOutput
   { ooObsObjState :: !ObsObjState
@@ -94,6 +94,7 @@ data ObsObjState
     , oosVel      :: !Velocity2
     , oosRadius   :: !Length
     }
+  deriving Show
 
 
 gunRadius :: Length
@@ -108,6 +109,8 @@ gunSpeedMax = 1
 missileInitialSpeed :: Velocity
 missileInitialSpeed = 1
 
+-- >>> map (oosPos . ooObsObjState) $ embed (gun (V2 0 0)) (ObjInput NoEvent mempty, [(0.1, Just (ObjInput {oiHit = NoEvent, oiGameInput = (mempty { rightButtonPress = Event 0.5 })})), (0.3, Just (ObjInput NoEvent mempty))])
+-- [V2 0.0 0.0,V2 0.0 0.0,V2 0.18 0.0]
 gun :: Position2 -> Object
 gun (V2 x0 y0) = proc oi -> do
   let gi = oiGameInput oi
@@ -156,34 +159,36 @@ alienShieldRecharge = 0.1
 missileShieldDamage :: Double
 missileShieldDamage = 0.5
 
+-- >>> newStdGen >>= \g -> pure $ map ooObsObjState $ embed (alien g 0.5 (-0.5)) (ObjInput NoEvent mempty, [])
 alien :: RandomGen g => g -> Position2 -> Velocity -> Object
 alien g p0 vyd = proc oi -> do
-  rec
-    -- Pick a desired horizontal position
-    rx <- noiseR (0 :: Double, 1) g -< ()
-    smpl <- occasionally g 5 () -< ()
-    xd <- hold (p0 ^. _x) -< smpl `tag` rx
+  -- Pick a desired horizontal position
+  rx <- noiseR (0 :: Double, 1) g -< ()
+  smpl <- occasionally g 5 () -< ()
+  xd <- hold (p0 ^. _x) -< smpl `tag` rx
 
+  rec
     -- Controller
     let axd = 5 * (xd - p ^. _x) - 3 * (v ^. _x)
         ayd = 20 * (vyd - v ^. _y)
         ad = V2 axd ayd
+        -- If current heading would be NaN due to zero acceleration, use the
+        -- previous heading.
         h = unangle ad & \h1 -> if isNaN h1 then hp else h1
-
-    -- If current heading would be NaN due to zero acceleration, use the
-    -- previous heading.
+    adp <- iPre ad0 -< ad
     hp <- iPre h0 -< h
 
     -- Physics
-    let a = min alienAccMax (Linear.norm ad) Linear.*^ angle h
+    let a = min alienAccMax (Linear.norm adp) Linear.*^ angle hp
     vp <- iPre v0 -< v
-    ffi <- forceField -< (p, vp)
+    pp <- iPre p0 -< p
+    ffi <- forceField -< (pp, vp)
     v <- (v0 +) ^<< impulseIntegral -< (gravity + a, ffi)
     p <- (p0 +) ^<< integral -< v
 
-    -- Shields
-    sl <- shield -< oiHit oi
-    die <- edge -< sl <= 0
+  -- Shields
+  sl <- shield -< oiHit oi
+  die <- edge -< sl <= 0
 
   returnA -< ObjOutput
     { ooObsObjState = OOSAlien p h v alienRadius
@@ -193,6 +198,7 @@ alien g p0 vyd = proc oi -> do
   where
     v0 = zeroVector
     h0 = if vyd <= 0 then 3 * pi / 2 else pi / 2
+    ad0 = V2 0 (20 * vyd)
 
 gravity :: Acceleration2
 gravity = V2 0 (-0.5)
@@ -200,8 +206,9 @@ gravity = V2 0 (-0.5)
 shield :: SF (Event ()) Double
 shield = proc hit -> do
   rec
-    let recharge = if sl < alienShieldMax then alienShieldRecharge else 0
+    let recharge = if slp < alienShieldMax then alienShieldRecharge else 0
     sl <- (alienShieldMax +) ^<< impulseIntegral -< (recharge, hit `tag` missileShieldDamage)
+    slp <- iPre alienShieldMax -< sl
   returnA -< sl
 
 forceField :: SF (Position2, Velocity2) (Event Velocity2)
@@ -217,12 +224,15 @@ missileRadius = 0.025
 missileSelfDestruct :: Time
 missileSelfDestruct = 2
 
+-- >>> map ooObsObjState $ embed (missile 0.5 1) (ObjInput NoEvent mempty, [])
+-- [OOSMissile {oosPos = V2 0.5 0.5, oosVel = V2 1.0 1.0, oosRadius = 2.5e-2}]
 missile :: Position2 -> Velocity2 -> Object
 missile p0 v0 = proc oi -> do
   rec
     -- Physics
     vp <- iPre v0 -< v
-    ffi <- forceField -< (p, vp)
+    pp <- iPre p0 -< p
+    ffi <- forceField -< (pp, vp)
     v <- (v0 +) ^<< impulseIntegral -< (gravity, ffi)
     p <- (p0 +) ^<< integral -< v
 
@@ -282,7 +292,7 @@ game g nAliens vydAlien score0 = proc gi -> do
       . elemsIL
 
 multiRoundGame :: SplitGen g => g -> SF GameInput (Int, [ObsObjState])
-multiRoundGame g = rgAux g nAliens0 vydAlien0 0
+multiRoundGame g0 = rgAux g0 nAliens0 vydAlien0 0
   where
     nAliens0 = 2
     vydAlien0 = -0.1
