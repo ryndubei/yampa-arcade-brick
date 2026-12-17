@@ -45,16 +45,7 @@ type ILKey = Int
 -- * Sorted in descending key order. (We don't worry about
 --   key wrap around).
 -- * Keys are NOT reused
-data IL a = IL { ilNextKey :: ILKey, ilAssocs :: [(ILKey, a)] }
-
-
-------------------------------------------------------------------------------
--- Class instances
-------------------------------------------------------------------------------
-
-instance Functor IL where
-    fmap f (IL {ilNextKey = nk, ilAssocs = kas}) =
-        IL {ilNextKey = nk, ilAssocs = [ (i, f a) | (i, a) <- kas ]}
+data IL a = IL { ilNextKey :: ILKey, ilAssocs :: [(ILKey, a)] } deriving (Functor, Foldable, Traversable)
 
 
 ------------------------------------------------------------------------------

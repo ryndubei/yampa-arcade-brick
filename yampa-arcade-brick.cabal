@@ -37,6 +37,7 @@ executable yampa-arcade-brick
                     , App.UI.Style
                     , SimpleGun
                     , IdentityList
+                    , SpaceInvaders
     -- other-extensions:
     build-depends:    base ^>=4.21.3.0
                     , async
@@ -50,6 +51,7 @@ executable yampa-arcade-brick
                     , linear
                     , mtl
                     , profunctors
+                    , random
                     , stm
                     , time
                     , transformers
