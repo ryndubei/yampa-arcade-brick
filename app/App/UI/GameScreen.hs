@@ -27,6 +27,7 @@ import Data.Foldable
 import GHC.Stack
 import System.IO
 import Linear
+import Control.Monad.Zip
 
 data AppState = AppState
   { _windowSize :: DisplayRegion
@@ -109,8 +110,8 @@ gameStateImage SimpleGunState{sgsPos} attrmap dr@(width, height) = displayedSimS
             [ c | x <- [-gunCellsRadiusX..gunCellsRadiusX]
             , y <- [-gunCellsRadiusY..gunCellsRadiusY]
             , let c = sgsCentreCell + V2 x y
-            , c < V2 width height
-            , 0 <= c
+            , and $ mzipWith (<) c (V2 width height)
+            , and $ mzipWith (<=) 0 c
             ]
           gunCells = filter (\(V2 x y) -> (\p -> qd p sgsPos <= gunRadius ^ (2 :: Int)) . screenToGamePosition dr $ Location (x,y)) possibleGunCells
 
