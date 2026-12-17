@@ -75,6 +75,7 @@ theapp c = App
             BLeft -> mempty{leftButtonPress = Event pos}
             BRight -> mempty{rightButtonPress = Event pos}
       liftIO . atomically $ writeTChan c gi
+      continueWithoutRedraw
 
     appHandleEvent _ = pure ()
 
