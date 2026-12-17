@@ -144,25 +144,25 @@ screenToGamePosition :: DisplayRegion -> Location -> Position2
 
 -- game coordinates go from 0 to 1 in both directions
 gamePositionToScreen (width, height) (V2 x ((1 -) -> y))
-  | width <= height =
-    let topOffset = height - width
+  | width <= 2*height =
+    let topOffset = height - (width `div` 2)
     -- excess height is at the top of the screen
-     in Location (floor $ fromIntegral width * x, topOffset + floor (fromIntegral width * y))
+     in Location (floor $ fromIntegral width * x, topOffset + floor (fromIntegral width * (y / 2)))
   | otherwise =
-    let leftOffset = (width - height) `div` 2
+    let leftOffset = (width `div` 2) - height
     -- excess width is at both sides of the screen
-     in Location (leftOffset + floor (fromIntegral height * x), floor $ fromIntegral height * y)
+     in Location (leftOffset + floor (fromIntegral height * (2*x)), floor $ fromIntegral height * y)
 
 screenToGamePosition (width, height) (Location (x,y))
-  | width <= height =
-    let topOffset = height - width
+  | width <= 2*height =
+    let topOffset = height - (width `div` 2)
         y' = y - topOffset
         w = fromIntegral width
-        cellSize = 1 / w
-     in (0.5 * V2 cellSize cellSize) + V2 (fromIntegral x / w) (1 - (fromIntegral y' / w))
+        cellMidpoint = V2 (1 / (2*w)) (1 / w)
+     in cellMidpoint + V2 (fromIntegral x / w) (1 - 2*(fromIntegral y' / w))
   | otherwise =
-    let leftOffset = (width - height) `div` 2
+    let leftOffset = (width `div` 2) - height
         x' = x - leftOffset
         h = fromIntegral height
-        cellSize = 1 / h
-     in (0.5 * V2 cellSize cellSize) + V2 (fromIntegral x' / h) (1 - (fromIntegral y / h))
+        cellMidpoint = V2 (1 / (4*h)) (1 / (2*h))
+     in cellMidpoint + V2 (fromIntegral x' / (2*h)) (1 - (fromIntegral y / h))
