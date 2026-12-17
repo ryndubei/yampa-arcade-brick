@@ -36,6 +36,7 @@ executable yampa-arcade-brick
                     , App.UI.GameScreen
                     , App.UI.Style
                     , SimpleGun
+                    , IdentityList
     -- other-extensions:
     build-depends:    base ^>=4.21.3.0
                     , async
