@@ -141,8 +141,8 @@ gameObjectsImage oos attrmap dr@(width, height) = displayedSimState
         OOSGun{oosPos, oosRadius} -> do
           -- triangle with peak at sgsPos
           let (Location (uncurry V2 -> a)) = gamePositionToScreen dr (oosPos + V2 0 oosRadius)
-              (Location (uncurry V2 -> b)) = gamePositionToScreen dr (oosPos - V2 (oosRadius / 2) oosRadius)
-              (Location (uncurry V2 -> c)) = gamePositionToScreen dr (oosPos - V2 (-(oosRadius / 2)) oosRadius)
+              (Location (uncurry V2 -> b)) = gamePositionToScreen dr (oosPos - V2 oosRadius oosRadius)
+              (Location (uncurry V2 -> c)) = gamePositionToScreen dr (oosPos - V2 (-oosRadius) oosRadius)
               gunCells =
                 [ z | z <- triangle a b c
                 , and $ mzipWith (<) z (V2 width height)
