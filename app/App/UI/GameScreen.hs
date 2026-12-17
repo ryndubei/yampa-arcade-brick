@@ -22,11 +22,8 @@ import Control.Monad.Reader
 import qualified Data.Vector as V
 import Control.Monad.ST
 import qualified Data.Vector.Mutable as MV
-import Data.List ((\\))
 import Data.Foldable
 import GHC.Stack
-import System.IO
-import Linear
 import Control.Monad.Zip
 import Control.Monad
 
