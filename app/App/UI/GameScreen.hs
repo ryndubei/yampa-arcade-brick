@@ -119,13 +119,14 @@ circle dr@(width, height) o r =
       V2 rx ry =
         let Location (uncurry V2 -> x) = gamePositionToScreen dr $ o + V2 r r
          in 1 + abs (x - o')
-      possibleCells =
-        [ c | x <- [-rx..rx]
-            , y <- [-ry, ry]
-            , let c = o' + V2 x y
+      possibleCells = [ o' + V2 x y | x <- [-rx..rx], y <- [-ry, ry]]
+      circleCells =
+        o' : filter (\(V2 x y) -> (\p -> qd p o <= r ^ (2 :: Int)) $ screenToGamePosition dr (Location (x,y))) possibleCells
+      truncatedCircleCells =
+        [ c | c <- circleCells
             , and $ mzipWith (<) c (V2 width height)
             , and $ mzipWith (<=) 0 c]
-   in filter (\(V2 x y) -> (\p -> qd p o <= r ^ (2 :: Int)) $ screenToGamePosition dr (Location (x,y))) possibleCells
+   in truncatedCircleCells
 
 gameObjectsImage :: [ObsObjState] -> AttrMap -> DisplayRegion -> Image
 gameObjectsImage oos attrmap dr@(width, height) = displayedSimState
